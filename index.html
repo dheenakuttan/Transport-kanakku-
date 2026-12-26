@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Transport Kanakku</title>
+<meta name="claude:search" content="A transport accounts app in Tanglish. Record loads, advances, party payments, expenses and per-trip driver pay, and see party and driver balances and a monthly report.">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#17202a;--mut:#66707c;--line:#dde1e6;--ac:#0b6e63;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101316;--card:#1a1f24;--fg:#e8ecef;--mut:#9aa4ae;--line:#2d343b;--ac:#4cc2b2;--on:#06211d;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101316;--card:#1a1f24;--fg:#e8ecef;--mut:#9aa4ae;--line:#2d343b;--ac:#4cc2b2;--on:#06211d;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px}
+h1{font-size:20px;margin:4px 0 12px}h2{font-size:15px;margin:18px 0 8px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.c b{display:block;font-size:19px}.m{color:var(--mut);font-size:13px}
+input,select,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+button{cursor:pointer}.p{background:var(--ac);color:var(--on);border:0;font-weight:600}
+form{display:grid;gap:8px}[hidden]{display:none!important}
+.r{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
+.r button{width:auto;padding:6px 10px;color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>🚚 Transport Kanakku</h1>
+<div class="g" id="sum"></div>
+<h2>Puthu entry</h2>
+<form id="f">
+<select id="t"><option value="load">Load (vaadagai + advance)</option><option value="pay">Party payment vandhadhu</option><option value="exp">Selavu</option><option value="drv">Driver-ku padikaasu koduthadhu</option></select>
+<input id="d" type="date" required>
+<input id="n" list="ps" required><datalist id="ps"></datalist>
+<input id="a" type="number" inputmode="decimal" min="0" step="any" required>
+<input id="v" type="number" inputmode="decimal" min="0" step="any" placeholder="Advance vaanginadhu ₹">
+<input id="x" type="number" inputmode="decimal" min="0" step="any" placeholder="Return amount (party tharanum) ₹">
+<input id="vn" placeholder="Vandi number">
+<input id="dr" list="ds" placeholder="Driver peyar"><datalist id="ds"></datalist>
+<label class="m">Driver salary % (maathalaam)<input id="pc" type="number" inputmode="decimal" min="0" max="100" step="any"></label>
+<input id="p" type="number" inputmode="decimal" min="0" step="any" placeholder="Driver padikaasu ₹">
+<input id="q" type="number" inputmode="decimal" min="0" step="any" placeholder="Ippo driver-ku koduthadhu ₹">
+<button class="p" id="s" disabled>Save</button>
+<div class="m" id="msg">Loading…</div>
+</form>
+<h2>Party balance</h2><div id="bal"></div>
+<h2>Driver padikaasu balance</h2><div id="drb"></div>
+<h2>Monthly report</h2>
+<input id="m" type="month" aria-label="Month">
+<div class="g" id="rep" style="margin-top:8px"></div>
+<h2>Backup</h2><div class="g"><button id="bk">Backup download</button><label class="m">Restore<input id="rf" type="file" accept=".json"></label></div>
+<h2>Daily details</h2>
+<input id="fd" type="date" aria-label="Date filter">
+<div class="m" style="margin:6px 0">Date select pannunga; empty-na ellaam varum.</div>
+<div id="list"></div>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const rs=n=>'₹'+Math.round(n*100/1)/100;
+let rows=[],save,del,eid=null;
+let pct=15;try{pct=+(localStorage.getItem('pct')??15)}catch(e){}
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+$('d').value=today();
+$('m').value=today().slice(0,7);$('m').onchange=()=>draw();
+function mode(){const t=$('t').value;for(const i of ['v','x','vn','dr','p','q'])$(i).hidden=t!=='load';$('pc').parentNode.hidden=t!=='load';
+$('n').placeholder=t==='drv'?'Driver peyar':t==='exp'?'Selavu vivaram (diesel, toll, batta…)':'Party peyar';
+$('a').placeholder=t==='load'?'Load vaadagai ₹':'Amount ₹'}
+$('t').onchange=mode;mode();$('pc').value=pct;
+const calc=()=>{$('p').value=$('a').value?Math.round(+$('a').value*+$('pc').value)/100:''};
+$('a').oninput=calc;$('pc').oninput=()=>{calc();try{localStorage.setItem('pct',$('pc').value)}catch(e){}};
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function draw(){
+let got=0,exp=0;const p=new Map(),names={};
+for(const r of rows){
+if(r.t==='exp'){exp+=r.a;continue}
+if(r.t==='drv'){exp+=r.a;continue}
+exp+=r.q||0;
+const k=r.n.toLowerCase();names[k]=r.n;
+const inc=r.t==='pay'?r.a:r.v;got+=inc;
+p.set(k,(p.get(k)||0)+(r.t==='load'?r.a+r.x:0)-inc)}
+let due=0;p.forEach(v=>{if(v>0)due+=v});
+$('sum').replaceChildren(...[['Varavu',got],['Selavu',exp],['Kaiyil irukkum',got-exp],['Party tharanum',due]].map(([l,v])=>{const c=el('div',l,'c m');c.append(el('b',rs(v)));return c}));
+const card=([l,v,raw])=>{const c=el('div',l,'c m');c.append(el('b',raw?v:rs(v)));return c};
+const dm=new Map(),dn={};
+for(const r of rows){const name=r.t==='drv'?r.n:r.t==='load'?r.dr:'';if(!name)continue;const k=name.toLowerCase();dn[k]=name;dm.set(k,(dm.get(k)||0)+(r.t==='drv'?-r.a:(r.p||0)-(r.q||0)))}
+$('drb').replaceChildren(...(dm.size?[...dm].map(([k,v])=>{const c=el('div',null,'c r');c.append(el('span',dn[k]),el('strong',v<0?'Advance koduthadhu '+rs(-v):'Tharanum '+rs(v)));return c}):[el('div','Innum entry illa.','m')]));
+$('ds').replaceChildren(...Object.values(dn).map(n=>{const o=el('option');o.value=n;return o}));
+let lc=0,va=0,ret=0,se=0,pk=0;
+for(const r of rows){if(!r.d.startsWith($('m').value))continue;if(r.t==='load'){lc++;va+=r.a;ret+=r.x;pk+=r.p||0}else if(r.t==='exp')se+=r.a}
+$('rep').replaceChildren(...[['Load count',lc,true],['Vaadagai',va],['Return amount',ret],['Selavu',se],['Driver padikaasu',pk],['Laabam',va+ret-se-pk]].map(card));
+$('ps').replaceChildren(...Object.values(names).map(n=>{const o=el('option');o.value=n;return o}));
+$('bal').replaceChildren(...(p.size?[...p].map(([k,v])=>{const c=el('div',null,'c r');c.append(el('span',names[k]),el('strong',v<0?'Extra vandhadhu '+rs(-v):rs(v)));return c}):[el('div','Innum entry illa.','m')]));
+const f=$('fd').value;
+const list=rows.filter(r=>!f||r.d===f).sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id));
+$('list').replaceChildren(...list.map(r=>{
+const c=el('div',null,'c r'),i=el('div');
+i.append(el('div',r.n+' · '+rs(r.a)),el('div',r.d+' · '+(r.t==='load'?'Load, advance '+rs(r.v)+', return '+rs(r.x):r.t==='pay'?'Payment':r.t==='drv'?'Driver padikaasu koduthadhu':'Selavu'),'m'));
+if(r.t==='load'&&(r.vn||r.dr))i.append(el('div',[r.vn,r.dr,'padikaasu '+rs(r.p||0),'koduthadhu '+rs(r.q||0)].filter(Boolean).join(' · '),'m'));
+const b=el('button','Delete');b.onclick=async()=>{if(b.textContent==='Delete'){b.textContent='Sure?';return}try{await del(r.id)}catch(e){$('msg').textContent='Delete aagala. Thirumba try pannunga.'}};
+const g=el('button','Edit');g.style.color='inherit';g.onclick=()=>{eid=r.id;$('t').value=r.t;mode();for(const k of ['d','n','a','v','x','vn','dr','p','q'])$(k).value=r[k]??'';if(r.t==='load'&&r.a)$('pc').value=Math.round((r.p||0)/r.a*10000)/100;$('s').textContent='Update';scrollTo(0,0)};
+c.append(i,g,b);return c}))}
+$('fd').onchange=draw;
+$('f').onsubmit=async e=>{e.preventDefault();
+const t=$('t').value,n=$('n').value.trim();if(!n)return;
+const r={id:eid||Date.now()+'-'+Math.random().toString(36).slice(2,7),t,d:$('d').value,n,a:+$('a').value,v:t==='load'?+$('v').value:0,x:t==='load'?+$('x').value:0,
+vn:t==='load'?$('vn').value.trim():'',dr:t==='load'?$('dr').value.trim():'',p:t==='load'?+$('p').value:0,q:t==='load'?+$('q').value:0};
+if((r.p||r.q)&&!r.dr){$('msg').textContent='Driver peyar podunga.';return}
+$('s').disabled=true;
+try{await save(r);eid=null;$('s').textContent='Save';for(const i of ['n','a','v','x','vn','dr','p','q'])$(i).value='';$('msg').textContent='Save aachu ✓'}
+catch(err){$('msg').textContent='Save aagala. Thirumba try pannunga.'}
+$('s').disabled=false};
+function local(){
+try{rows=JSON.parse(localStorage.getItem('tk')||'[]')}catch(e){}
+const put=a=>{localStorage.setItem('tk',JSON.stringify(a));rows=a;draw()};
+save=async r=>put([...rows.filter(x=>x.id!==r.id),r]);del=async id=>put(rows.filter(r=>r.id!==id));
+$('s').disabled=false;$('msg').textContent='Indha phone-la mattum save aagum.';draw()}
+local();
+$('bk').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}));l.download='kanakku-backup-'+today()+'.json';l.click()};
+$('rf').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());const m=new Map([...rows,...n].map(r=>[r.id,r]));localStorage.setItem('tk',JSON.stringify([...m.values()]));location.reload()}catch(x){$('msg').textContent='Restore aagala. Backup file select pannunga.'}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
