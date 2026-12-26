@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-<title>Transport Kanakku</title>
+<title>Mano Transport</title>
 <meta name="claude:search" content="A transport accounts app in Tanglish. Record loads, advances, party payments, expenses and per-trip driver pay, and see party and driver balances and a monthly report.">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--fg:#17202a;--mut:#66707c;--line:#dde1e6;--ac:#0b6e63;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101316;--card:#1a1f24;--fg:#e8ecef;--mut:#9aa4ae;--line:#2d343b;--ac:#4cc2b2;--on:#06211d;--bad:#ff8a80;color-scheme:dark}}
+@media not all{:root:not([data-theme=light]){--bg:#101316;--card:#1a1f24;--fg:#e8ecef;--mut:#9aa4ae;--line:#2d343b;--ac:#4cc2b2;--on:#06211d;--bad:#ff8a80;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#101316;--card:#1a1f24;--fg:#e8ecef;--mut:#9aa4ae;--line:#2d343b;--ac:#4cc2b2;--on:#06211d;--bad:#ff8a80;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
@@ -23,11 +23,25 @@ button{cursor:pointer}.p{background:var(--ac);color:var(--on);border:0;font-weig
 form{display:grid;gap:8px}[hidden]{display:none!important}
 .r{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px}
 .r button{width:auto;padding:6px 10px;color:var(--bad)}
+body{background:#fff}
+body::before{content:"";position:fixed;left:0;right:0;top:120px;height:60vw;max-height:340px;background:url(bg.jpg) center/cover;opacity:.45;z-index:-1}
+header{background:#fff;text-align:center;padding:8px}header img{height:100px}
+.hero{height:52vw;max-height:290px}
+.c,h2{background:rgba(255,255,255,.85)}h2{padding:4px 8px;border-radius:8px}
+button,.r button,::file-selector-button{background:#12245a!important;color:#fff!important;border:0;border-radius:10px;padding:8px 12px}
+#pdf{margin-top:8px}#pdf img{height:34px;background:#fff;border-radius:6px;padding:4px 8px;vertical-align:middle}
+#lock{position:fixed;inset:0;background:#fff;z-index:20;overflow:auto;padding:24px;text-align:center}
+#lock img{height:130px}#lock input{margin-top:8px}#lock button{margin-top:12px}
+body::before{top:0;bottom:0;height:auto;max-height:none;opacity:.35}
+header{background:radial-gradient(closest-side,rgba(255,249,232,.85) 30%,rgba(255,249,232,0))}
+#lock{background:radial-gradient(circle at 50% 90px,#fff9e8 80px,#fff 260px)}
 </style>
 </head>
 <body>
+<div id="lock"><img src="logo.png" alt="Mano Transport"><div id="lf"></div><button id="go">Login</button><div class="m" id="lm"></div></div>
+<header><img src="logo.png" alt="Mano Transport"></header>
 <main>
-<h1>🚚 Transport Kanakku</h1>
+<div class="hero"></div>
 <div class="g" id="sum"></div>
 <h2>Puthu entry</h2>
 <form id="f">
@@ -50,6 +64,7 @@ form{display:grid;gap:8px}[hidden]{display:none!important}
 <h2>Monthly report</h2>
 <input id="m" type="month" aria-label="Month">
 <div class="g" id="rep" style="margin-top:8px"></div>
+<button id="pdf" aria-label="Monthly report PDF download"><img src="m.png" alt="PDF"></button>
 <h2>Backup</h2><div class="g"><button id="bk">Backup download</button><label class="m">Restore<input id="rf" type="file" accept=".json"></label></div>
 <h2>Daily details</h2>
 <input id="fd" type="date" aria-label="Date filter">
@@ -120,6 +135,30 @@ local();
 $('bk').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}));l.download='kanakku-backup-'+today()+'.json';l.click()};
 $('rf').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());const m=new Map([...rows,...n].map(r=>[r.id,r]));localStorage.setItem('tk',JSON.stringify([...m.values()]));location.reload()}catch(x){$('msg').textContent='Restore aagala. Backup file select pannunga.'}};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+let users=null;try{users=JSON.parse(localStorage.getItem('users'))}catch(e){}
+const inp=(c,ph,type)=>`<input class="${c}" placeholder="${ph}" type="${type}"${type==='password'?' inputmode="numeric" maxlength="4"':''}>`;
+$('lf').innerHTML=users?inp('un','Peyar','text')+inp('up','4 digit PIN','password'):'<p>4 per peyar, PIN set pannunga</p>'+[1,2,3,4].map(i=>inp('un','Peyar '+i,'text')+inp('up','PIN '+i,'password')).join('');
+if(!users)$('go').textContent='Save';
+const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),b=>b.toString(16)).join('.');
+$('go').onclick=async()=>{
+const n=[...document.querySelectorAll('.un')].map(e=>e.value.trim().toLowerCase()),p=[...document.querySelectorAll('.up')].map(e=>e.value);
+if(n.some(x=>!x)||p.some(x=>!/^\d{4}$/.test(x))||new Set(n).size<n.length){$('lm').textContent='Ellaa peyarum (vera vera) 4 digit PIN-um podunga.';return}
+if(!users){users=await Promise.all(n.map((x,i)=>hash(x+':'+p[i])));localStorage.setItem('users',JSON.stringify(users));location.reload();return}
+if(users.includes(await hash(n[0]+':'+p[0])))$('lock').hidden=true;else $('lm').textContent='Peyar illa PIN thappu.'};
+$('pdf').onclick=()=>{
+if(!window.jspdf){alert('Internet ON panni app-a reopen pannunga.');return}
+const doc=new jspdf.jsPDF(),mo=$('m').value;let y=40;
+const img=document.querySelector('header img');doc.addImage(img,'PNG',14,8,28,28*img.naturalHeight/img.naturalWidth);
+doc.setFontSize(15);doc.text('Monthly report '+mo,60,22);doc.setFontSize(10);
+const line=s=>{for(const t of doc.splitTextToSize(s.replace(/₹/g,'Rs.'),182)){if(y>285){doc.addPage();y=15}doc.text(t,14,y);y+=6}};
+for(const c of $('rep').children)line(c.firstChild.textContent+': '+c.lastChild.textContent);
+y+=4;line('--- Entries ---');
+for(const r of rows.filter(r=>r.d.startsWith(mo)).sort((a,b)=>a.d.localeCompare(b.d)))line(`${r.d} | ${{load:'Load',pay:'Payment',exp:'Selavu',drv:'Driver pay'}[r.t]} | ${r.n} | Rs.${r.a}`+(r.t==='load'?` | advance ${r.v} | return ${r.x} | ${r.vn||''} ${r.dr||''} padi ${r.p||0}, koduthadhu ${r.q||0}`:''));
+for(const [t,id] of [['Party balance (mothham)','bal'],['Driver balance (mothham)','drb']]){y+=4;line('--- '+t+' ---');for(const c of $(id).children)line([...c.children].map(e=>e.textContent).join(' : '))}
+doc.save('mano-report-'+mo+'.pdf')};
 </script>
 </body>
 </html>
