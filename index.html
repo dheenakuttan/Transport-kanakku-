@@ -39,6 +39,11 @@ header{background:radial-gradient(closest-side,rgba(255,249,232,.85) 30%,rgba(25
 h2{background:#12245a!important;color:#fff;font-size:19px;font-weight:800;padding:10px 12px;border-left:6px solid #e31e28;border-radius:8px;margin-top:22px}
 #tb button{background:#fff!important;color:#12245a!important;border:2px solid #12245a;font-weight:700;padding:12px 4px}
 #tb button.on{background:#12245a!important;color:#fff!important}
+#tb button{padding:0!important;overflow:hidden;border-radius:14px;-webkit-touch-callout:none;user-select:none}#tb button.on{border:4px solid #12245a;box-shadow:0 0 0 3px #e31e28}#tb img{display:block;width:100%;pointer-events:none}
+#tb{gap:6px;margin-bottom:8px}
+#tb button{display:flex;align-items:center;gap:8px;height:clamp(44px,5.8vh,58px);padding:3px 6px!important;border:2px solid #12245a!important;border-radius:10px;box-shadow:none!important;text-align:left;font-size:14px;line-height:1.1}
+#tb button.on{border-color:#e31e28!important}
+#tb img{width:auto;height:100%;aspect-ratio:1;border-radius:6px;background:#fff;flex:none}
 </style>
 </head>
 <body>
@@ -238,13 +243,96 @@ const head=s=>{doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillCol
 L.forEach((r,i)=>{const k=i%4;if(!k){if(i)doc.addPage();head('Load slip')}
 const x=14+(k%2)*94,y=42+Math.floor(k/2)*124,bal=r.a-(r.fu||0)-(r.lt||0)-(r.cm||0);
 const R=[['Vehicle no',r.vn||'-'],['Driver',r.dr||'-'],['Party',r.n],['Pickup',r.pu||'-'],['Drop',r.dp||'-'],['Vaadagai',money(r.a)],['Fuel',money(r.fu||0)],['Toll',money(r.lt||0)],['Commission',money(r.cm||0)],['Balance',money(bal)],['Driver padi',money(r.p||0)],...(r.x?[['Return amount',money(r.x)]]:[]),['Profit',money(bal+(r.x||0)-(r.p||0))]];
-doc.setFillColor(...navy);doc.rect(x,y,88,9,'F');text('Load '+(i+1),x+3,y+6,11,[255,255,255]);text(day(r.d)+' '+(r.tm||''),x+85,y+6,9,[255,255,255],{align:'right'});
+doc.setFillColor(...navy);doc.rect(x,y,88,9,'F');text('Load '+(r.no||i+1),x+3,y+6,11,[255,255,255]);text(day(r.d)+' '+(r.tm||''),x+85,y+6,9,[255,255,255],{align:'right'});
 doc.setDrawColor(170,170,187);doc.setLineWidth(.2);R.forEach(([a,b],j)=>{const ry=y+9+j*8,last=j===R.length-1;doc.rect(x,ry,88,8,'S');text(a,x+3,ry+5.5,10,last?red:[60,60,60]);text(String(b).slice(0,24),x+85,ry+5.5,10,last?red:navy,{align:'right'})})});
 let y=166;const k=L.length%4;if(!L.length){head('Month total');y=46}else if(!k||k>2){doc.addPage();head('Month total');y=46}
 const v=Object.fromEntries(t),T=[['Load count',String(L.length)],['Load profit',money((v['Load balance']||0)+(v['Return amount']||0)-(v['Driver padi']||0))],['Maintenance',money(v.Maintenance||0)],['Matha selavu',money(v['Matha selavu']||0)],['Laabam',money(v.Laabam||0)]];
 doc.setFillColor(...navy);doc.rect(14,y,182,9,'F');text('Month total',17,y+6,11,[255,255,255]);
 doc.setDrawColor(170,170,187);T.forEach(([a,b],j)=>{const ry=y+9+j*8,c=j===T.length-1?red:navy;doc.rect(14,ry,182,8,'S');text(a,17,ry+5.5,10,c);text(b,193,ry+5.5,10,c,{align:'right'})});
 return doc};
+</script>
+<script>
+let closed=[];try{closed=JSON.parse(localStorage.getItem('closed'))||[]}catch(e){}
+const low=s=>(s||'').trim().toLowerCase(),rupee=v=>'₹'+v.toLocaleString('en-IN'),dmy=d=>d.split('-').reverse().join('-');
+function lastNo(){let c=0;try{c=+localStorage.getItem('ln')||0}catch(e){}return Math.max(c,...rows.filter(r=>r.t==='load').map(r=>r.no||0))}
+{let n=lastNo();const old=rows.filter(r=>r.t==='load'&&!r.no).sort((a,b)=>a.id.localeCompare(b.id));for(const r of old)r.no=++n;if(old.length){localStorage.setItem('tk',JSON.stringify(rows));localStorage.setItem('ln',n)}}
+const s2=save;save=async r=>{if(r.t==='load'){const o=rows.find(x=>x.id===r.id);r.no=o?.no||lastNo()+1;localStorage.setItem('ln',Math.max(r.no,lastNo()))}await s2(r)};
+function info(name){const k=low(name),loads=rows.filter(r=>r.t==='load'&&low(r.dr)===k),hist=[...loads.filter(r=>r.q).map(r=>({d:r.d,a:r.q,lno:r.no})),...rows.filter(r=>r.t==='drv'&&low(r.n)===k).map(r=>({d:r.d,a:r.a,lno:r.lno}))].sort((a,b)=>a.d.localeCompare(b.d));
+const padi=loads.reduce((s,r)=>s+(r.p||0),0),given=hist.reduce((s,r)=>s+r.a,0);return{name,loads,hist,padi,given,due:padi-given}}
+function names(){const m=new Map();for(const r of rows){const n=r.t==='load'?r.dr:r.t==='drv'?r.n:'';if(n)m.set(low(n),n)}return[...m.values()]}
+const state=i=>i.due>0?'Tharanum '+rupee(i.due):i.due<0?'Extra koduthadhu '+rupee(-i.due):'Kuduthaachu ✓';
+const big=(t,f)=>{const b=el('button',t);b.type='button';b.style.cssText='width:100%;padding:12px;margin-bottom:8px';b.onclick=f;return b};
+function card(left,sub,right){const c=el('div',null,'c r'),a=el('div',left);a.append(el('div',sub,'m'));c.append(a,el('strong',right));return c}
+document.body.insertAdjacentHTML('beforeend','<div id="pk" hidden style="position:fixed;inset:0;z-index:15;background:#fff;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 40px"></div>');
+function openP(name,done){const v=$('pk');v.hidden=false;
+if(!name){const l=names().filter(n=>closed.includes(low(n))===!!done);v.replaceChildren(big('← Close',()=>v.hidden=true),el('h2',done?'Kanakku mudinja drivers':'Driver select pannunga'),...l.map(n=>big('👤 '+n,()=>openP(n))));return}
+const i=info(name),end=closed.includes(low(name)),h=el('h2','👤 '+name),menu=el('div');let timer;
+h.style.userSelect=h.style.webkitUserSelect='none';
+const showEnd=()=>{if(end)return;const b=big('✔ Kanakku mudinchadhu',()=>{if(i.due>0&&!b.dataset.ok){b.dataset.ok=1;b.textContent=rupee(i.due)+' innum tharanum. Mudikka thirumba tap pannunga';return}closed.push(low(name));localStorage.setItem('closed',JSON.stringify(closed));draw();openP(name)});menu.replaceChildren(b)};
+h.onpointerdown=()=>timer=setTimeout(showEnd,600);h.onpointerup=h.onpointerleave=h.onpointercancel=()=>clearTimeout(timer);h.oncontextmenu=e=>{e.preventDefault();showEnd()};
+const parts=[big('← Back',()=>openP('',end)),h,menu];
+if(!end){const f=el('form');f.innerHTML='<input id="pl" type="number" list="pls" placeholder="Load number"><datalist id="pls"></datalist><div class="c" id="pi" hidden></div><input id="pd" type="date" required><input id="pa" type="number" min="1" step="any" inputmode="decimal" placeholder="Kodukkura amount ₹" required><button style="padding:12px">Save</button><div class="m" id="pm"></div>';parts.push(f)}
+parts.push(card('Mothha padi','',rupee(i.padi)),card('Kuduthadhu','',rupee(i.given)),card('Balance','',state(i)));
+if(end){const e=el('h1','KANAKKU MUDINCH');e.style.cssText='color:#e31e28;text-align:center';parts.push(e,big('Thirumba velaikku serkka',()=>{closed=closed.filter(x=>x!==low(name));localStorage.setItem('closed',JSON.stringify(closed));draw();openP(name)}))}
+parts.push(el('h2','Payment history'));
+for(const x of [...i.hist].reverse()){const c=card(dmy(x.d),x.lno?'Load '+x.lno:'',rupee(x.a)),dots=el('button','⋮'),pop=el('div');dots.type='button';dots.onclick=()=>pop.childElementCount?pop.replaceChildren():pop.replaceChildren(big('📄 Download PDF',()=>driverPdf(name)));c.append(dots);parts.push(c,pop)}
+v.replaceChildren(...parts);
+if(!end){for(const l of i.loads){const o=el('option');o.value=l.no;o.label=l.n;$('pls').append(o)}$('pd').value=today();
+const find=()=>i.loads.find(l=>l.no===+$('pl').value);
+$('pl').oninput=()=>{const l=find(),p=$('pi');p.hidden=!$('pl').value;p.textContent=l?`${l.n} · ${l.pu||'-'} → ${l.dp||'-'} · Vaadagai ${rupee(l.a)} · Padi ${rupee(l.p||0)}`:'Indha number-la '+name+' load illa.'};
+v.querySelector('form').onsubmit=async e=>{e.preventDefault();if($('pl').value&&!find()){$('pm').textContent='Load number sariya paarunga.';return}
+e.submitter.disabled=true;try{await save({id:Date.now()+'-d',t:'drv',d:$('pd').value,n:name,a:+$('pa').value,lno:+$('pl').value||0,v:0,x:0});openP(name)}catch(x){$('pm').textContent='Save aagala.';e.submitter.disabled=false}}}}
+function driverPdf(name){if(!window.jspdf){alert('Internet ON panni app-a reopen pannunga.');return}
+const i=info(name),doc=new jspdf.jsPDF({format:'a4'});let y=0;const t=(s,x,yy,size,c,o)=>{doc.setFontSize(size);doc.setTextColor(...c);doc.text(String(s),x,yy,o)},navy=[18,36,90],red=[227,30,40],rs2=v=>'Rs. '+v.toLocaleString('en-IN');
+const head=()=>{doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillColor(...red);doc.rect(0,34,210,2,'F');t('MANO TRANSPORT',14,15,20,[255,255,255]);t('Driver: '+name+'  |  '+dmy(today()),14,26,11,[255,255,255]);doc.addImage(logo,'PNG',168,6,30,30*logo.naturalHeight/logo.naturalWidth);y=46};
+const line=(a,b,c,col=navy)=>{if(y>280){doc.addPage();head()}doc.setDrawColor(170,170,187);doc.rect(14,y,182,8,'S');t(a,17,y+5.5,10,col);t(b,80,y+5.5,10,col);t(c,193,y+5.5,10,col,{align:'right'});y+=8};
+head();line('Date','Load','Amount');for(const x of i.hist)line(dmy(x.d),x.lno?'Load '+x.lno:'-',rs2(x.a));y+=4;
+line('Mothha padi','',rs2(i.padi));line('Kuduthadhu','',rs2(i.given));line('Balance','',i.due<0?'Extra '+rs2(-i.due):rs2(i.due),red);
+if(closed.includes(low(name)))t('KANAKKU MUDINCH',105,y+16,20,red,{align:'center'});doc.save('driver-'+name+'.pdf')}
+function drawDrv(){const open=names().filter(n=>!closed.includes(low(n)));
+$('drb').replaceChildren(...open.map(n=>{const i=info(n),c=card(n,'Padi '+rupee(i.padi)+' · Kuduthadhu '+rupee(i.given),state(i));c.onclick=()=>openP(n);return c}),...(closed.length?[big('Mudinja drivers ('+closed.length+')',()=>openP('',true))]:[]));
+const f=$('fd').value,l=rows.filter(r=>!f||r.d===f).sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id));
+[...$('list').children].forEach((c,k)=>{const r=l[k];if(r?.t==='load')c.firstChild.firstChild.textContent='Load '+r.no+' · '+r.n+' · '+rs(r.a)})}
+const h2=$('drb').previousElementSibling;h2.style.cssText='display:flex;justify-content:space-between;align-items:center';
+const lg=el('img');lg.src='m.png';lg.alt='Driver payment';lg.style.height='30px';lg.onclick=()=>openP('');h2.append(lg);
+const dr0=draw;draw=()=>{dr0();drawDrv()};$('fd').onchange=draw;draw();
+$('bk').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({rows,trucks,drivers,closed})],{type:'application/json'}));l.download='kanakku-backup-'+today()+'.json';l.click()};
+const r0=$('rf').onchange;$('rf').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());if(j.closed)localStorage.setItem('closed',JSON.stringify(j.closed))}catch(x){}r0(e)};
+</script>
+<script>
+[...$('tb').children].forEach((b,i)=>{const m=el('img');m.src='b'+i+'.jpg';m.alt='';m.draggable=false;b.replaceChildren(m,el('span',b.textContent.replace(/^\S+\s/,'')))});
+const loads=()=>rows.filter(r=>r.t==='load'),byNo=n=>loads().find(l=>l.no===+n);
+$('d').insertAdjacentHTML('afterend','<input id="eln" type="number" inputmode="numeric" placeholder="Load number"><div class="c" id="einfo" hidden></div>');
+function eShow(){const t=$('t').value,l=byNo($('eln').value);$('eln').hidden=t==='load';$('einfo').hidden=t==='load'||!$('eln').value;$('einfo').textContent=l?`Party: ${l.n} · ${l.pu||'-'} → ${l.dp||'-'} · ${l.vn||''}`:'Indha load number illa.'}
+$('eln').oninput=()=>{const l=byNo($('eln').value),t=$('t').value;if(l){if(t==='pay')$('n').value=l.n;if(t==='drv'&&l.dr)$('n').value=l.dr;if((t==='mnt'||t==='tag')&&l.vn){opts(l.vn);if(t==='tag')tagCalc()}}eShow()};
+const m1=mode;mode=()=>{m1();eShow()};mode();
+document.addEventListener('submit',e=>{if(e.target.id==='f'&&$('t').value!=='load'&&$('eln').value&&!byNo($('eln').value)){e.preventDefault();e.stopPropagation();$('msg').textContent='Load number sariya paarunga.'}},true);
+const s3=save;save=async r=>{if(r.t!=='load'&&r.lno===undefined)r.lno=+$('eln').value||0;await s3(r);$('eln').value='';eShow()};
+$('list').addEventListener('click',()=>setTimeout(()=>{const r=rows.find(x=>x.id===eid);if(r){$('eln').value=r.lno||'';eShow()}}));
+const kind={load:'Load',pay:'Payment',exp:'Selavu',drv:'Driver advance',mnt:'Maintenance',tag:'FASTag'};
+const h3=$('fd').previousElementSibling;for(const e of [h3,$('fd'),$('fd').nextElementSibling,$('list')])e.style.display='none';
+const db=big('📒 Daily details',()=>{$('dd').hidden=false;$('dd').scrollTop=0;renderD()});db.style.cssText+=';font-size:19px;font-weight:800;padding:16px;margin-top:22px';$('list').after(db);
+document.body.insertAdjacentHTML('beforeend','<div id="dd" hidden style="position:fixed;inset:0;z-index:15;background:#fff;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 40px"></div>');
+const openSet=new Set();
+function renderD(){if($('fd').value){$('fd').value='';draw();return}
+const sorted=[...rows].sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id));
+const line=r=>{const c=el('div',null,'c r'),i=el('div');i.style.flex='1';i.append(el('strong',kind[r.t]+' · '+rupee(r.a)),el('div',[dmy(r.d),r.t==='load'?r.vn:r.n,r.t==='load'?r.dr:r.vn!==r.n?r.vn:'',r.t==='tag'?'toll '+rupee(r.toll||0):''].filter(Boolean).join(' · '),'m'));
+const ed=el('button','Edit'),x=el('button','Delete');ed.onclick=()=>{$('dd').hidden=true;$('list').children[sorted.indexOf(r)].querySelectorAll('button')[0].click();$('tb').scrollIntoView()};x.onclick=()=>{if(x.textContent==='Delete'){x.textContent='Sure?';return}del(r.id)};c.append(i,ed,x);return c};
+const group=(key,title,sub,list)=>{const g=el('details'),s=el('summary'),t=el('div',title);s.className='c';t.style.fontWeight=800;s.append(t,el('div',sub,'m'));g.open=openSet.has(key);g.ontoggle=()=>g.open?openSet.add(key):openSet.delete(key);g.append(s,...list.map(line));return g};
+const L=loads().sort((a,b)=>b.no-a.no),used=new Set(L.map(l=>l.no));
+const parts=L.map(l=>{const k=rows.filter(r=>r.t!=='load'&&r.lno===l.no),mt=k.filter(r=>r.t==='mnt').reduce((s,r)=>s+r.a,0);return group(l.no,'Load '+l.no+' · '+l.n,`${dmy(l.d)} · ${l.pu||'-'} → ${l.dp||'-'} · Maintenance ${rupee(mt)}`,[l,...k])});
+const rest=sorted.filter(r=>r.t!=='load'&&!used.has(r.lno));if(rest.length)parts.push(group(0,'Load number illaadhadhu',rest.length+' entry',rest));
+$('dd').replaceChildren(big('← Back',()=>$('dd').hidden=true),el('h2','Daily details'),...parts)}
+const dr1=draw;draw=()=>{dr1();if(!$('dd').hidden)renderD()};
+function maintPdf(){if(!window.jspdf){alert('Internet ON panni app-a reopen pannunga.');return}
+const doc=new jspdf.jsPDF({format:'a4'}),navy=[18,36,90],red=[227,30,40],M=rows.filter(r=>r.t==='mnt').sort((a,b)=>a.d.localeCompare(b.d));let y=0;
+const t=(s,x,yy,size,c,o)=>{doc.setFontSize(size);doc.setTextColor(...c);doc.text(String(s),x,yy,o)},money=v=>'Rs. '+v.toLocaleString('en-IN');
+const line=(a,c=navy)=>{if(y>280){doc.addPage();head()}doc.setDrawColor(170,170,187);doc.rect(14,y,182,8,'S');[17,44,64,100].forEach((x,i)=>t(a[i],x,y+5.5,10,c));t(a[4],193,y+5.5,10,c,{align:'right'});y+=8};
+const head=()=>{doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillColor(...red);doc.rect(0,34,210,2,'F');t('MANO TRANSPORT',14,15,20,[255,255,255]);t('Maintenance history  |  '+dmy(today()),14,26,11,[255,255,255]);doc.addImage(logo,'PNG',168,6,30,30*logo.naturalHeight/logo.naturalWidth);y=46;line(['Date','Load','Truck','Velai','Amount'])};
+head();for(const r of M)line([dmy(r.d),r.lno?String(r.lno):'-',r.vn||'-',r.n.slice(0,30),money(r.a)]);line(['Total','','','',money(M.reduce((s,r)=>s+r.a,0))],red);doc.save('maintenance-history.pdf')}
+const mb=$('tb').children[4],pop=el('div');$('tb').after(pop);let mt2;
+const ask=()=>pop.replaceChildren(big('📄 Maintenance history download',()=>{maintPdf();pop.replaceChildren()}));
+mb.onpointerdown=()=>mt2=setTimeout(ask,600);mb.onpointerup=mb.onpointerleave=mb.onpointercancel=()=>clearTimeout(mt2);mb.oncontextmenu=e=>{e.preventDefault();ask()};
 </script>
 </body>
 </html>
