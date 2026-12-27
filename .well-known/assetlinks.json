@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.transport_kanakku.twa",
+        "sha256_cert_fingerprints": ["C8:FD:89:AA:DE:DB:42:54:93:C7:11:4C:C5:F7:CE:EB:CF:77:A0:66:62:BB:8E:6A:F1:D9:CF:ED:44:B7:80:9B"]
+      }
+    }]
