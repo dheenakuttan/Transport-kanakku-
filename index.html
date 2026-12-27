@@ -169,6 +169,20 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
+async function savePdf(doc, name){
+  const blob = doc.output('blob');
+  const file = new File([blob], name, {type:'application/pdf'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:name}); return }
+    catch(e){ if(e.name==='AbortError') return }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'),{href:url,download:name});
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+</script>
+<script>
 let users=null;try{users=JSON.parse(localStorage.getItem('users'))}catch(e){}
 const inp=(c,ph,type)=>`<input class="${c}" placeholder="${ph}" type="${type}"${type==='password'?' inputmode="numeric" maxlength="4"':''}>`;
 $('lf').innerHTML=users?inp('un','Peyar','text')+inp('up','4 digit PIN','password'):'<p>4 per peyar, PIN set pannunga</p>'+[1,2,3,4].map(i=>inp('un','Peyar '+i,'text')+inp('up','PIN '+i,'password')).join('');
@@ -190,7 +204,7 @@ const head=s=>{doc.setFillColor(18,36,90);doc.rect(0,0,210,34,'F');doc.setFillCo
 head('Summary');t.forEach(([k,v],i)=>{const x=14+(i%2)*94,y=46+Math.floor(i/2)*31;doc.setDrawColor(...col(k));doc.setLineWidth(.6);doc.roundedRect(x,y,88,25,3,3);doc.setTextColor(60);doc.setFontSize(10);doc.text(k,x+6,y+8);doc.setTextColor(...col(k));doc.setFontSize(18);doc.text(money(v),x+6,y+19)});
 doc.addPage();head('Profit chart');t.forEach(([k,v],i)=>{const y=48+i*20;doc.setTextColor(60);doc.setFontSize(10);doc.text(k,14,y+6);doc.setFillColor(...col(k));doc.rect(48,y,110*Math.abs(v)/max,9,'F');doc.setTextColor(...col(k));doc.text(money(v),196,y+6,{align:'right'})});
 return doc}
-$('pdf').onclick=()=>{if(!window.jspdf){alert('Internet ON panni app-a reopen pannunga.');return}makePdf($('m').value).save('mano-report-'+$('m').value+'.pdf')};
+$('pdf').onclick=()=>{if(!window.jspdf){alert('Internet ON panni app-a reopen pannunga.');return}savePdf(makePdf($('m').value),'mano-report-'+$('m').value+'.pdf')};
 let url='';try{url=localStorage.getItem('gs')||''}catch(e){}
 $('gu').value=url;
 async function send(test){if(!url||!window.jspdf||!rows.length){if(test)$('gm').textContent='Link, internet, oru entry venum.';return}
@@ -288,7 +302,7 @@ const head=()=>{doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillCo
 const line=(a,b,c,col=navy)=>{if(y>280){doc.addPage();head()}doc.setDrawColor(170,170,187);doc.rect(14,y,182,8,'S');t(a,17,y+5.5,10,col);t(b,80,y+5.5,10,col);t(c,193,y+5.5,10,col,{align:'right'});y+=8};
 head();line('Date','Load','Amount');for(const x of i.hist)line(dmy(x.d),x.lno?'Load '+x.lno:'-',rs2(x.a));y+=4;
 line('Mothha padi','',rs2(i.padi));line('Kuduthadhu','',rs2(i.given));line('Balance','',i.due<0?'Extra '+rs2(-i.due):rs2(i.due),red);
-if(closed.includes(low(name)))t('KANAKKU MUDINCH',105,y+16,20,red,{align:'center'});doc.save('driver-'+name+'.pdf')}
+if(closed.includes(low(name)))t('KANAKKU MUDINCH',105,y+16,20,red,{align:'center'});savePdf(doc,'driver-'+name+'.pdf')}
 function drawDrv(){const open=names().filter(n=>!closed.includes(low(n)));
 $('drb').replaceChildren(...open.map(n=>{const i=info(n),c=card(n,'Padi '+rupee(i.padi)+' · Kuduthadhu '+rupee(i.given),state(i));c.onclick=()=>openP(n);return c}),...(closed.length?[big('Mudinja drivers ('+closed.length+')',()=>openP('',true))]:[]));
 const f=$('fd').value,l=rows.filter(r=>!f||r.d===f).sort((a,b)=>b.d.localeCompare(a.d)||b.id.localeCompare(a.id));
@@ -329,7 +343,7 @@ const doc=new jspdf.jsPDF({format:'a4'}),navy=[18,36,90],red=[227,30,40],M=rows.
 const t=(s,x,yy,size,c,o)=>{doc.setFontSize(size);doc.setTextColor(...c);doc.text(String(s),x,yy,o)},money=v=>'Rs. '+v.toLocaleString('en-IN');
 const line=(a,c=navy)=>{if(y>280){doc.addPage();head()}doc.setDrawColor(170,170,187);doc.rect(14,y,182,8,'S');[17,44,64,100].forEach((x,i)=>t(a[i],x,y+5.5,10,c));t(a[4],193,y+5.5,10,c,{align:'right'});y+=8};
 const head=()=>{doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillColor(...red);doc.rect(0,34,210,2,'F');t('MANO TRANSPORT',14,15,20,[255,255,255]);t('Maintenance history  |  '+dmy(today()),14,26,11,[255,255,255]);doc.addImage(logo,'PNG',168,6,30,30*logo.naturalHeight/logo.naturalWidth);y=46;line(['Date','Load','Truck','Velai','Amount'])};
-head();for(const r of M)line([dmy(r.d),r.lno?String(r.lno):'-',r.vn||'-',r.n.slice(0,30),money(r.a)]);line(['Total','','','',money(M.reduce((s,r)=>s+r.a,0))],red);doc.save('maintenance-history.pdf')}
+head();for(const r of M)line([dmy(r.d),r.lno?String(r.lno):'-',r.vn||'-',r.n.slice(0,30),money(r.a)]);line(['Total','','','',money(M.reduce((s,r)=>s+r.a,0))],red);savePdf(doc,'maintenance-history.pdf')}
 const mb=$('tb').children[4],pop=el('div');$('tb').after(pop);let mt2;
 const ask=()=>pop.replaceChildren(big('📄 Maintenance history download',()=>{maintPdf();pop.replaceChildren()}));
 mb.onpointerdown=()=>mt2=setTimeout(ask,600);mb.onpointerup=mb.onpointerleave=mb.onpointercancel=()=>clearTimeout(mt2);mb.oncontextmenu=e=>{e.preventDefault();ask()};
