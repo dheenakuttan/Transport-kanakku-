@@ -35,6 +35,10 @@ button,.r button,::file-selector-button{background:#12245a!important;color:#fff!
 body::before{top:0;bottom:0;height:auto;max-height:none;opacity:.35}
 header{background:radial-gradient(closest-side,rgba(255,249,232,.85) 30%,rgba(255,249,232,0))}
 #lock{background:radial-gradient(circle at 50% 90px,#fff9e8 80px,#fff 260px)}
+#t{display:none!important}.hero{height:8px}
+h2{background:#12245a!important;color:#fff;font-size:19px;font-weight:800;padding:10px 12px;border-left:6px solid #e31e28;border-radius:8px;margin-top:22px}
+#tb button{background:#fff!important;color:#12245a!important;border:2px solid #12245a;font-weight:700;padding:12px 4px}
+#tb button.on{background:#12245a!important;color:#fff!important}
 </style>
 </head>
 <body>
@@ -46,6 +50,7 @@ header{background:radial-gradient(closest-side,rgba(255,249,232,.85) 30%,rgba(25
 <h2>Puthu entry</h2>
 <form id="f">
 <select id="t"><option value="load">Load (vaadagai + advance)</option><option value="pay">Party payment vandhadhu</option><option value="exp">Selavu</option><option value="drv">Driver advance / padikaasu koduthadhu</option><option value="mnt">Maintenance</option><option value="tag">FASTag (truck)</option></select>
+<div class="g" id="tb"></div>
 <input id="d" type="date" required>
 <input id="n" list="ps" required><datalist id="ps"></datalist>
 <input id="a" type="number" inputmode="decimal" min="0" step="any" required>
@@ -73,7 +78,7 @@ header{background:radial-gradient(closest-side,rgba(255,249,232,.85) 30%,rgba(25
 <input id="m" type="month" aria-label="Month">
 <div class="g" id="rep" style="margin-top:8px"></div>
 <button id="pdf" aria-label="Monthly report PDF download"><img src="m.png" alt="PDF"></button>
-<h2>Auto Gmail report</h2><input id="gu" placeholder="Apps Script link paste pannunga"><div class="g" style="margin-top:8px"><button id="gs">Link save</button><button id="gt">Test mail</button></div><div class="m" id="gm">dheenadheena888@gmail.com</div>
+<div id="ag" hidden><h2>Auto Gmail report</h2><input id="gu" placeholder="Apps Script link paste pannunga"><div class="g" style="margin-top:8px"><button id="gs">Link save</button><button id="gt">Test mail</button></div><div class="m" id="gm">dheenadheena888@gmail.com</div></div>
 <h2>Backup</h2><div class="g"><button id="bk">Backup download</button><label class="m">Restore<input id="rf" type="file" accept=".json"></label></div>
 <h2>Daily details</h2>
 <input id="fd" type="date" aria-label="Date filter">
@@ -193,6 +198,53 @@ const s0=save,d0=del;save=async r=>{await s0(r);later()};del=async i=>{await d0(
 $('gs').onclick=()=>{const v=$('gu').value.trim();if(v&&!v.startsWith('https://script.google.com/')){$('gm').textContent='Apps Script link mattum podunga.';return}url=v;localStorage.setItem('gs',v);$('gm').textContent='Save aachu.';later()};
 $('gt').onclick=()=>send(true);
 addEventListener('load',later);
+</script>
+<script>
+const TY=[['load','🚚 Load'],['pay','💰 Payment'],['exp','🧾 Selavu'],['drv','👤 Driver advance'],['mnt','🔧 Maintenance'],['tag','🛣️ FASTag']];
+const mark=()=>[...$('tb').children].forEach((b,i)=>b.classList.toggle('on',TY[i][0]===$('t').value));
+$('tb').replaceChildren(...TY.map(([v,l])=>{const b=el('button',l);b.type='button';b.onclick=()=>{$('t').value=v;mode();pv();mark()};return b}));
+$('list').addEventListener('click',()=>setTimeout(mark));mark();
+let taps=0;document.querySelector('header').onclick=()=>{if(++taps>=5){taps=0;$('ag').hidden=!$('ag').hidden}};
+</script>
+<script>
+let drivers=[];try{drivers=JSON.parse(localStorage.getItem('drivers'))||[]}catch(e){}
+$('n').insertAdjacentHTML('afterend','<input id="pu" placeholder="Pickup area"><input id="dp" placeholder="Drop area">');
+$('tks').insertAdjacentHTML('afterend','<h2>Driver master</h2><form id="dmf"><input id="mn" placeholder="Driver peyar" required><input id="mm" type="tel" pattern="[0-9]{10}" placeholder="Mobile number (10 digit)" required><label class="m">Licence front<input id="lf1" type="file" accept="image/*"></label><label class="m">Licence back<input id="lb1" type="file" accept="image/*"></label><label class="m">Aadhaar card<input id="ad1" type="file" accept="image/*"></label><button>Driver save</button></form><div id="dl" style="margin-top:8px"></div><datalist id="dm"></datalist>');
+$('dr').setAttribute('list','dm');
+const shrink=f=>new Promise((ok,no)=>{if(!f)return ok('');const i=new Image();i.onload=()=>{const k=Math.min(1,900/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.7))};i.onerror=no;i.src=URL.createObjectURL(f)});
+function keepD(a){try{localStorage.setItem('drivers',JSON.stringify(a));drivers=a;drawD();return true}catch(e){alert('Phone storage full. Save aagala.');return false}}
+document.body.insertAdjacentHTML('beforeend','<div id="dv" hidden style="position:fixed;inset:0;z-index:15;background:#fff;overflow:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 24px"></div>');
+const btn=(t,f)=>{const x=el('button',t);x.type='button';x.style.cssText='width:100%;margin-bottom:8px;padding:12px';x.onclick=f;return x};
+function openD(d){const v=$('dv');v.hidden=false;v.scrollTop=0;
+if(!d){v.replaceChildren(btn('← Close',()=>v.hidden=true),el('h2','Driver data'),...(drivers.length?drivers.map(x=>btn('👤 '+x.n,()=>openD(x))):[el('div','Innum driver illa.','m')]));return}
+const call=el('a','📞 '+d.m);call.href='tel:'+d.m;call.style.cssText='font-size:20px;color:#12245a';
+const pics=[['Licence front',d.f],['Licence back',d.b],['Aadhaar card',d.ad]].flatMap(([t,s])=>{if(!s)return [el('h2',t),el('div','Upload pannala.','m')];const m=el('img');m.src=s;m.alt=t;m.style.cssText='width:100%;border-radius:10px';return [el('h2',t),m]});
+const rm=btn('Remove driver',()=>{if(rm.textContent==='Remove driver'){rm.textContent='Sure? Thirumba tap pannunga';return}if(keepD(drivers.filter(x=>x!==d)))openD()});rm.style.marginTop='20px';
+v.replaceChildren(btn('← Back',()=>openD()),el('h2',d.n),call,...pics,rm)}
+function drawD(){$('dm').replaceChildren(...drivers.map(d=>{const o=el('option');o.value=d.n;return o}));
+$('dl').replaceChildren(btn('📁 Driver data ('+drivers.length+')',()=>openD()))}
+$('dmf').onsubmit=async e=>{e.preventDefault();const n=$('mn').value.trim(),old=drivers.find(d=>d.n===n)||{};
+const d={n,m:$('mm').value,f:await shrink($('lf1').files[0])||old.f,b:await shrink($('lb1').files[0])||old.b,ad:await shrink($('ad1').files[0])||old.ad};
+if(keepD([...drivers.filter(x=>x.n!==n),d]))$('dmf').reset()};drawD();
+const m0=mode;mode=()=>{m0();$('pu').hidden=$('dp').hidden=$('t').value!=='load'};mode();
+const s1=save;save=async r=>{const old=rows.find(x=>x.id===r.id),load=r.t==='load';r.tm=old?.tm||new Date().toTimeString().slice(0,5);r.pu=load?$('pu').value.trim():'';r.dp=load?$('dp').value.trim():'';await s1(r);$('pu').value=$('dp').value=''};
+$('list').addEventListener('click',()=>setTimeout(()=>{const r=rows.find(x=>x.id===eid);if(r){$('pu').value=r.pu||'';$('dp').value=r.dp||''}}));
+$('bk').onclick=()=>{const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify({rows,trucks,drivers})],{type:'application/json'}));l.download='kanakku-backup-'+today()+'.json';l.click()};
+$('rf').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),n=Array.isArray(j)?j:j.rows;const m=new Map([...rows,...n].map(r=>[r.id,r]));localStorage.setItem('tk',JSON.stringify([...m.values()]));if(j.trucks)localStorage.setItem('trucks',JSON.stringify(j.trucks));if(j.drivers)localStorage.setItem('drivers',JSON.stringify(j.drivers));location.reload()}catch(x){$('msg').textContent='Restore aagala. Backup file select pannunga.'}};
+makePdf=mo=>{const doc=new jspdf.jsPDF({format:'a4'}),t=totals(mo),L=rows.filter(r=>r.t==='load'&&r.d.startsWith(mo)).sort((a,b)=>(a.d+a.tm).localeCompare(b.d+b.tm));
+const navy=[18,36,90],red=[227,30,40],money=v=>'Rs. '+v.toLocaleString('en-IN'),day=d=>d.split('-').reverse().join('-'),made=day(today())+' '+new Date().toTimeString().slice(0,5);
+const text=(s,x,y,size,c,o)=>{doc.setFontSize(size);doc.setTextColor(...c);doc.text(String(s),x,y,o)};
+const head=s=>{doc.setFillColor(...navy);doc.rect(0,0,210,34,'F');doc.setFillColor(...red);doc.rect(0,34,210,2,'F');text('MANO TRANSPORT',14,14,20,[255,255,255]);text(s+' - '+mo,14,22,11,[255,255,255]);text('Date & time: '+made+'   |   Load count: '+L.length,14,29,9,[255,255,255]);doc.addImage(logo,'PNG',168,6,30,30*logo.naturalHeight/logo.naturalWidth)};
+L.forEach((r,i)=>{const k=i%4;if(!k){if(i)doc.addPage();head('Load slip')}
+const x=14+(k%2)*94,y=42+Math.floor(k/2)*124,bal=r.a-(r.fu||0)-(r.lt||0)-(r.cm||0);
+const R=[['Vehicle no',r.vn||'-'],['Driver',r.dr||'-'],['Party',r.n],['Pickup',r.pu||'-'],['Drop',r.dp||'-'],['Vaadagai',money(r.a)],['Fuel',money(r.fu||0)],['Toll',money(r.lt||0)],['Commission',money(r.cm||0)],['Balance',money(bal)],['Driver padi',money(r.p||0)],...(r.x?[['Return amount',money(r.x)]]:[]),['Profit',money(bal+(r.x||0)-(r.p||0))]];
+doc.setFillColor(...navy);doc.rect(x,y,88,9,'F');text('Load '+(i+1),x+3,y+6,11,[255,255,255]);text(day(r.d)+' '+(r.tm||''),x+85,y+6,9,[255,255,255],{align:'right'});
+doc.setDrawColor(170,170,187);doc.setLineWidth(.2);R.forEach(([a,b],j)=>{const ry=y+9+j*8,last=j===R.length-1;doc.rect(x,ry,88,8,'S');text(a,x+3,ry+5.5,10,last?red:[60,60,60]);text(String(b).slice(0,24),x+85,ry+5.5,10,last?red:navy,{align:'right'})})});
+let y=166;const k=L.length%4;if(!L.length){head('Month total');y=46}else if(!k||k>2){doc.addPage();head('Month total');y=46}
+const v=Object.fromEntries(t),T=[['Load count',String(L.length)],['Load profit',money((v['Load balance']||0)+(v['Return amount']||0)-(v['Driver padi']||0))],['Maintenance',money(v.Maintenance||0)],['Matha selavu',money(v['Matha selavu']||0)],['Laabam',money(v.Laabam||0)]];
+doc.setFillColor(...navy);doc.rect(14,y,182,9,'F');text('Month total',17,y+6,11,[255,255,255]);
+doc.setDrawColor(170,170,187);T.forEach(([a,b],j)=>{const ry=y+9+j*8,c=j===T.length-1?red:navy;doc.rect(14,ry,182,8,'S');text(a,17,ry+5.5,10,c);text(b,193,ry+5.5,10,c,{align:'right'})});
+return doc};
 </script>
 </body>
 </html>
